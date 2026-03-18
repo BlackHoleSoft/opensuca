@@ -1,0 +1,10 @@
+{
+  "permission": {
+    "read": {
+      "/mnt/c/Projects/opensuca/.opencode/get-shit-done/*": "allow"
+    },
+    "external_directory": {
+      "/mnt/c/Projects/opensuca/.opencode/get-shit-done/*": "allow"
+    }
+  }
+}
