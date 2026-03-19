@@ -1,11 +1,11 @@
-import { getConfig } from './config.js';
-import type { LLMProvider } from '../types.js';
-import { createLogger } from './logger.js';
-import { parseCalls } from './parser.js';
-import { execCommand } from './fs.js';
+import { getConfig } from "./config.js";
+import type { LLMProvider } from "../types.js";
+import { createLogger } from "./logger.js";
+import { parseCalls } from "./parser.js";
+import { execCommand } from "./fs.js";
 
 export interface LLMMessage {
-  role: 'system' | 'user' | 'assistant';
+  role: "system" | "user" | "assistant";
   content: string;
 }
 
@@ -18,13 +18,19 @@ export interface LLMResponse {
   };
 }
 
+export interface ToolCallResult {
+  command: string;
+  output: string;
+  err: string;
+}
+
 export async function chat(
   messages: LLMMessage[],
-  providerName?: string
+  providerName?: string,
 ): Promise<LLMResponse> {
   const config = getConfig();
   const provider = config.providers.find(
-    p => p.name === (providerName ?? config.defaultProvider)
+    (p) => p.name === (providerName ?? config.defaultProvider),
   ) as LLMProvider;
 
   if (!provider) {
@@ -38,13 +44,20 @@ export async function chat(
     temperature: provider.temperature,
   };
 
-  console.log('LLM CALL:', `${provider.baseUrl}/chat/completions`, provider.apiKey, provider.model, bodyModel);
+  console.log(
+    "LLM CALL:",
+    `${provider.baseUrl}/chat/completions`,
+    provider.model,
+    bodyModel,
+  );
 
   const response = await fetch(`${provider.baseUrl}/chat/completions`, {
-    method: 'POST',
+    method: "POST",
     headers: {
-      'Content-Type': 'application/json',
-      ...(provider.apiKey ? { 'Authorization': `Bearer ${provider.apiKey}` } : {}),
+      "Content-Type": "application/json",
+      ...(provider.apiKey
+        ? { Authorization: `Bearer ${provider.apiKey}` }
+        : {}),
     },
     body: JSON.stringify(bodyModel),
   });
@@ -54,57 +67,86 @@ export async function chat(
     throw new Error(`LLM API error: ${response.status}\n${error}`);
   }
 
-  const data = await response.json() as {
+  const data = (await response.json()) as {
     choices: Array<{ message: { content: string } }>;
     usage?: {
       prompt_tokens: number;
       completion_tokens: number;
       total_tokens: number;
+      cost: number;
     };
   };
 
-  console.log('LLM resp:', data);
+  console.log(
+    "LLM response:",
+    data.choices.length,
+    `In: ${data.usage?.prompt_tokens}`,
+    `Out: ${data.usage?.completion_tokens}`,
+    `${data.usage?.cost}$`,
+  );
 
   return {
-    content: data.choices[0]?.message?.content ?? '',
-    usage: data.usage ? {
-      promptTokens: data.usage.prompt_tokens,
-      completionTokens: data.usage.completion_tokens,
-      totalTokens: data.usage.total_tokens,
-    } : undefined,
+    content: data.choices[0]?.message?.content ?? "",
+    usage: data.usage
+      ? {
+          promptTokens: data.usage.prompt_tokens,
+          completionTokens: data.usage.completion_tokens,
+          totalTokens: data.usage.total_tokens,
+        }
+      : undefined,
   };
 }
 
-export async function executeCalls(calls: ReturnType<typeof parseCalls>): Promise<void> {
-  const logger = createLogger('[tool]');
+export async function executeCalls(
+  calls: ReturnType<typeof parseCalls>,
+): Promise<ToolCallResult[]> {
+  const logger = createLogger("[tool]");
+
+  const results: ToolCallResult[] = [];
 
   for (const call of calls) {
     logger.debug(`Executing: ${call.command} ${call.args}`);
     const result = execCommand(`${call.command} ${call.args}`);
     if (result.status !== 0) {
-      logger.error(`Command failed (${result.status}): ${call.command} ${call.args}`);
+      logger.error(
+        `Command failed (${result.status}): ${call.command} ${call.args}`,
+      );
       if (result.stderr) logger.error(result.stderr);
       if (result.stdout) logger.debug(result.stdout);
-      throw new Error(`Command failed: ${call.command}`);
+
+      results.push({
+        command: `${call.command} ${call.args}`,
+        output: result.stdout,
+        err: result.stderr,
+      });
     } else {
       logger.debug(`Command output:\n${result.stdout}`);
+
+      results.push({
+        command: `${call.command} ${call.args}`,
+        output: result.stdout,
+        err: "",
+      });
     }
   }
+
+  return results;
 }
 
 export async function llmCall(
   messages: LLMMessage[],
-  description: string
-): Promise<LLMResponse> {
-  const log = createLogger('[LLM]');
+  description: string,
+): Promise<[LLMResponse, ToolCallResult[] | null]> {
+  const log = createLogger("[LLM]");
   log.debug(description);
 
   const response = await chat(messages);
   const calls = parseCalls(response.content);
 
   if (calls.length > 0) {
-    await executeCalls(calls);
+    const callsResult = await executeCalls(calls);
+    return [response, callsResult];
   }
 
-  return response;
+  return [response, null];
 }

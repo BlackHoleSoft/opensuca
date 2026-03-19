@@ -3,6 +3,7 @@ import { cmdQuiz } from '../commands/quiz.js';
 import { cmdPlan } from '../commands/plan.js';
 import { cmdDev } from '../commands/dev.js';
 import { cmdLlm } from '../commands/llm.js';
+import { cmdChat } from '../commands/chat.js';
 
 export async function run(): Promise<void> {
   const args = process.argv.slice(2);
@@ -23,6 +24,9 @@ export async function run(): Promise<void> {
       break;
     case 'llm':
       await cmdLlm(subArgs);
+      break;
+    case 'chat':
+      await cmdChat(subArgs);
       break;
     case 'help':
     default:

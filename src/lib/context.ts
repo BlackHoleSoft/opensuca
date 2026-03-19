@@ -1,29 +1,30 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import { join, resolve, relative } from 'node:path';
-import { homedir } from 'node:os';
-import type { LLMMessage } from './llm.js';
+import { readFileSync, readdirSync } from "node:fs";
+import { join, resolve, relative } from "node:path";
+import { homedir, platform } from "node:os";
+import type { LLMMessage } from "./llm.js";
 
-const defaultRole = 'user';
+const defaultRole = "user";
 
 export function buildSystemPrompt(): string {
   const workdir = process.cwd();
   const structure = getDirectoryTree(workdir);
 
-  let prompt = readFileSync(resolve(workdir, 'system.md'), 'utf-8');
-  prompt = prompt.replace('{WORKDIR}', workdir);
-  prompt = prompt.replace('{STRUCTURE}', structure);
+  let prompt = readFileSync(resolve(workdir, "system.md"), "utf-8");
+  prompt = prompt.replace("{WORKDIR}", workdir);
+  prompt = prompt.replace("{STRUCTURE}", structure);
+  prompt = prompt.replace("{OS}", `Platform: ${platform}`);
   return prompt;
 }
 
 export function loadAgentPrompt(agentName: string): string {
   const workdir = process.cwd();
-  return readFileSync(resolve(workdir, 'agents', `${agentName}.md`), 'utf-8');
+  return readFileSync(resolve(workdir, "agents", `${agentName}.md`), "utf-8");
 }
 
 export function buildMessages(
   systemContent: string,
-  agentPrompt: string = '',
-  extraContext: string = ''
+  agentPrompt: string = "",
+  extraContext: string = "",
 ): LLMMessage[] {
   const messages: LLMMessage[] = [
     { role: defaultRole, content: systemContent },
@@ -40,9 +41,22 @@ export function buildMessages(
   return messages;
 }
 
-function getDirectoryTree(dir: string, prefix: string = ''): string {
-  const ignoreDirs = new Set(['node_modules', '.git', 'dist', 'docs', '.opencode', '.next', '__pycache__']);
-  const ignoreFiles = new Set(['.gitignore', 'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml']);
+function getDirectoryTree(dir: string, prefix: string = ""): string {
+  const ignoreDirs = new Set([
+    "node_modules",
+    ".git",
+    "dist",
+    "docs",
+    ".opencode",
+    ".next",
+    "__pycache__",
+  ]);
+  const ignoreFiles = new Set([
+    ".gitignore",
+    "package-lock.json",
+    "yarn.lock",
+    "pnpm-lock.yaml",
+  ]);
 
   const entries = readdirSync(dir, { withFileTypes: true });
   const lines: string[] = [];
@@ -54,23 +68,25 @@ function getDirectoryTree(dir: string, prefix: string = ''): string {
   });
 
   for (const entry of sorted) {
-    if (entry.name.startsWith('.')) continue;
+    if (entry.name.startsWith(".")) continue;
     if (ignoreDirs.has(entry.name)) continue;
     if (ignoreFiles.has(entry.name)) continue;
 
     if (entry.isDirectory()) {
       lines.push(`${prefix}${entry.name}/`);
-      lines.push(...getDirectoryTree(join(dir, entry.name), prefix + '  ').split('\n'));
+      lines.push(
+        ...getDirectoryTree(join(dir, entry.name), prefix + "  ").split("\n"),
+      );
     } else {
       lines.push(`${prefix}${entry.name}`);
     }
   }
 
-  return lines.join('\n');
+  return lines.join("\n");
 }
 
 export function expandHome(filepath: string): string {
-  if (filepath.startsWith('~/')) {
+  if (filepath.startsWith("~/")) {
     return join(homedir(), filepath.slice(2));
   }
   return filepath;
