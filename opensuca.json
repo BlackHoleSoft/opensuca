@@ -1,0 +1,23 @@
+{
+  "projectPrefix": "PRJ",
+  "maxRetries": 3,
+  "debug": true,
+  "providers": [
+    {
+      "name": "openrouter",
+      "baseUrl": "https://api.proxyapi.ru/openrouter/v1",
+      "apiKey": "sk-pic42NI6CN2VGAyUsUoqXevSCqAfe7lk",
+      "model": "minimax/minimax-m2.7",
+      "maxTokens": 16000,
+      "temperature": 0.4
+    },
+    {
+      "name": "lmstudio",
+      "baseUrl": "http://localhost:1234/v1",
+      "model": "local-model",
+      "maxTokens": 16000,
+      "temperature": 0.4
+    }
+  ],
+  "defaultProvider": "openrouter"
+}

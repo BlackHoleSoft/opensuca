@@ -1,0 +1,24 @@
+{
+  "name": "opensuca",
+  "version": "0.1.0",
+  "description": "Simple Ultimate Coding Agent",
+  "type": "module",
+  "bin": {
+    "suca": "./dist/cli/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx src/cli/index.ts",
+    "quiz": "npm run dev -- quiz",
+    "plan": "npm run dev -- plan",
+    "dev:task": "npm run dev -- dev",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": ["agent", "coding", "llm"],
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  }
+}
