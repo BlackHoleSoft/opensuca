@@ -1,47 +1,70 @@
-import * as readline from 'node:readline';
-import { buildSystemPrompt, loadAgentPrompt, buildMessages } from '../lib/context.js';
-import { chat } from '../lib/llm.js';
-import { parseCalls, extractQuizAsk, removeCallsFromText } from '../lib/parser.js';
-import { readText, writeText, ensureDir, resolveProjectPath } from '../lib/fs.js';
-import { logger, createLogger } from '../lib/logger.js';
-import { getConfig } from '../lib/config.js';
-import type { LLMMessage } from '../lib/llm.js';
+import * as readline from "readline";
+import {
+  buildSystemPrompt,
+  loadAgentPrompt,
+  buildMessages,
+} from "../lib/context.js";
+import { chat } from "../lib/llm.js";
+import {
+  parseCalls,
+  extractQuizAsk,
+  removeCallsFromText,
+} from "../lib/parser.js";
+import {
+  readText,
+  writeText,
+  ensureDir,
+  resolveProjectPath,
+} from "../lib/fs.js";
+import { logger, createLogger } from "../lib/logger.js";
+import { getConfig } from "../lib/config.js";
+import type { LLMMessage } from "../lib/llm.js";
+import { getCurrentProject } from "../lib/project.js";
+
+const rl = readline.createInterface({
+  input: process.stdin,
+  output: process.stdout,
+});
 
 function askUser(question: string): Promise<string> {
-  const rl = readline.createInterface({
-    input: process.stdin,
-    output: process.stdout,
-  });
-
-  return new Promise(resolve => {
-    rl.question(`\n❓ ${question}\n> `, answer => {
-      rl.close();
-      resolve(answer.trim());
+  return new Promise((resolve) => {
+    rl.question(`\n❓ ${question}\n> `, (answer) => {
+      resolve(answer);
     });
   });
 }
 
 export async function runQuiz(userTask: string): Promise<string> {
   const config = getConfig();
-  const log = createLogger('[QUIZ]');
+  const log = createLogger("[QUIZ]");
 
-  const projectName = `${config.projectPrefix}-1`;
-  const projectDir = resolveProjectPath(projectName);
+  const project = getCurrentProject();
+
+  const projectName = project.name;
+  const projectDir = resolveProjectPath(project.dir);
   ensureDir(projectDir);
 
   log.info(`Starting quiz for project: ${projectName}`);
-  log.info(`Task: ${userTask}`);
+  log.info(`User task: ${userTask}`);
 
   const systemPrompt = buildSystemPrompt();
-  const quizPrompt = loadAgentPrompt('quiz_agent');
+  const quizPrompt = loadAgentPrompt("quiz_agent");
 
-  const initialContext = `## USER TASK\n${userTask}`;
-  const messages: LLMMessage[] = buildMessages(systemPrompt, quizPrompt, initialContext);
+  const initialContext = `USER TASK:\n${userTask}\n`;
+  const messages: LLMMessage[] = buildMessages(
+    systemPrompt,
+    quizPrompt,
+    initialContext,
+  );
 
-  let planContent = '';
-  let planStarted = false;
+  let planContent = "";
   let iterations = 0;
-  const maxIterations = 20;
+  const maxIterations = config.quizMaxIterations || 20;
+
+  const questions: {
+    question: string;
+    answer: string;
+  }[] = [];
 
   while (iterations < maxIterations) {
     iterations++;
@@ -49,47 +72,69 @@ export async function runQuiz(userTask: string): Promise<string> {
 
     const response = await chat(messages);
 
-    if (config.debug) {
-      log.debug(`LLM response:\n${response.content}`);
-    }
+    log.debug(`LLM response:\n${response.content}`);
 
     const quizQuestion = extractQuizAsk(response.content);
     if (quizQuestion) {
       const answer = await askUser(quizQuestion);
-      messages.push({ role: 'assistant', content: response.content });
-      messages.push({ role: 'user', content: answer });
+      messages.push({ role: "assistant", content: response.content });
+      messages.push({ role: "user", content: answer });
+
+      questions.push({
+        question: quizQuestion,
+        answer,
+      });
+
       continue;
     }
 
-    if (!planStarted) {
-      const cleaned = removeCallsFromText(response.content);
-      if (cleaned.includes('# ') || cleaned.includes('## ')) {
-        planStarted = true;
-        planContent = cleaned;
-        messages.push({ role: 'assistant', content: response.content });
-        messages.push({
-          role: 'user',
-          content: 'Понятно, сохрани план в docs/' + projectName + '/plan.md и заверши работу.'
-        });
-        continue;
+    messages.push({ role: "assistant", content: response.content });
+
+    messages.push({
+      role: "user",
+      content: "Если нет больше вопросов, ответь одним словом: DONE",
+    });
+    const doneResponse = await chat(messages);
+    messages.push({ role: "assistant", content: doneResponse.content });
+
+    if (!doneResponse.content.includes("DONE")) {
+      continue;
+    }
+
+    messages.push({
+      role: "assistant",
+      content:
+        "Отлично. Напиши в ответе содержимое итогового плана в формате .md",
+    });
+
+    const planResponse = await chat(messages);
+    planContent = planResponse.content;
+
+    if (planContent) {
+      const checkMessages = buildMessages(
+        `Промежуточный план проекта ${projectName}:\n${planContent}\n\nСписок ответов пользователя:\n${JSON.stringify(questions)}\n\nВ ответе сформируй итоговый план в формате md`,
+      );
+      const checkResponse = await chat(checkMessages);
+
+      if (checkResponse.content) {
+        planContent = checkResponse.content;
       }
     }
 
-    if (response.content.includes('docs/' + projectName + '/plan.md')) {
-      planContent = removeCallsFromText(response.content);
-      break;
-    }
-
-    messages.push({ role: 'assistant', content: response.content });
+    break;
   }
 
+  console.log("Questions:", questions);
+
   if (iterations >= maxIterations) {
-    log.warn('Max iterations reached');
+    log.warn("Max iterations reached");
   }
 
   if (planContent) {
-    writeText(resolveProjectPath(projectName, 'plan.md'), planContent);
-    log.success(`Plan saved to docs/${projectName}/plan.md`);
+    writeText(resolveProjectPath(projectName, "docs", "plan.md"), planContent);
+    log.success(`Plan saved to ${projectDir}/docs/plan.md`);
+  } else {
+    log.error("Plan was not created");
   }
 
   return projectName;

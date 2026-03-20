@@ -5,12 +5,12 @@ import {
   existsSync,
   readdirSync,
   statSync,
-} from 'node:fs';
-import { join, resolve, dirname } from 'node:path';
-import { execSync } from 'node:child_process';
+} from "node:fs";
+import { join, resolve, dirname } from "node:path";
+import { execSync } from "node:child_process";
 
 export function readText(filePath: string): string {
-  return readFileSync(filePath, 'utf-8');
+  return readFileSync(filePath, "utf-8");
 }
 
 export function writeText(filePath: string, content: string): void {
@@ -18,11 +18,11 @@ export function writeText(filePath: string, content: string): void {
   if (!existsSync(dir)) {
     mkdirSync(dir, { recursive: true });
   }
-  writeFileSync(filePath, content, 'utf-8');
+  writeFileSync(filePath, content, "utf-8");
 }
 
 export function readJSON<T>(filePath: string): T {
-  return JSON.parse(readFileSync(filePath, 'utf-8')) as T;
+  return JSON.parse(readFileSync(filePath, "utf-8")) as T;
 }
 
 export function writeJSON(filePath: string, data: unknown): void {
@@ -62,24 +62,30 @@ export function listFiles(dir: string, recursive: boolean = false): string[] {
   return results;
 }
 
-export function execCommand(cmd: string, cwd?: string): { stdout: string; stderr: string; status: number } {
+export function execCommand(
+  cmd: string,
+  cwd?: string,
+): { stdout: string; stderr: string; status: number } {
   try {
     const stdout = execSync(cmd, {
       cwd: cwd ?? process.cwd(),
-      encoding: 'utf-8',
-      stdio: ['pipe', 'pipe', 'pipe'],
+      encoding: "utf-8",
+      stdio: ["pipe", "pipe", "pipe"],
     });
-    return { stdout, stderr: '', status: 0 };
+    return { stdout, stderr: "", status: 0 };
   } catch (err) {
     const error = err as { stdout?: string; stderr?: string; status?: number };
     return {
-      stdout: error.stdout ?? '',
-      stderr: error.stderr ?? '',
+      stdout: error.stdout ?? "",
+      stderr: error.stderr ?? "",
       status: error.status ?? 1,
     };
   }
 }
 
-export function resolveProjectPath(projectName: string, ...parts: string[]): string {
-  return resolve(process.cwd(), 'docs', projectName, ...parts);
+export function resolveProjectPath(
+  projectDir: string,
+  ...parts: string[]
+): string {
+  return resolve(process.cwd(), projectDir, ...parts);
 }

@@ -12,12 +12,22 @@ export interface LLMProvider {
   temperature: number;
 }
 
+export interface SUCAProject {
+  key: string;
+  name: string;
+  prefix: string;
+  dir: string;
+}
+
 export interface SUCAConfig {
   projectPrefix: string;
   maxRetries: number;
   debug: boolean;
   providers: LLMProvider[];
   defaultProvider: string;
+  projects: SUCAProject[];
+  currentProject: string;
+  quizMaxIterations?: number;
 }
 
 export interface TaskInfo {
@@ -26,7 +36,7 @@ export interface TaskInfo {
   status: TaskStatus;
 }
 
-export type TaskStatus = 'open' | 'wip' | 'done' | 'fail';
+export type TaskStatus = "open" | "wip" | "done" | "fail";
 
 export interface TasksMap {
   [key: string]: TaskInfo;

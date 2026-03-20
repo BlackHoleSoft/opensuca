@@ -48,7 +48,7 @@ export async function chat(
     "LLM CALL:",
     `${provider.baseUrl}/chat/completions`,
     provider.model,
-    bodyModel,
+    // bodyModel,
   );
 
   const response = await fetch(`${provider.baseUrl}/chat/completions`, {

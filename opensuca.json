@@ -19,5 +19,14 @@
       "temperature": 0.4
     }
   ],
-  "defaultProvider": "openrouter"
+  "defaultProvider": "openrouter",
+  "projects": [
+    {
+      "key": "prj",
+      "name": "test project",
+      "prefix": "PRJ",
+      "dir": "./test_project"
+    }
+  ],
+  "currentProject": "prj"
 }
